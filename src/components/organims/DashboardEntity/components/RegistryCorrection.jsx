@@ -106,6 +106,46 @@ export const RegistryCorrection = () => {
   };
 
   const handleRegistry = async () => {
+    const query = new URLSearchParams({ chip: String(pets?.chip ?? "") });
+    const existingContent = await fetch(`${API.war}pets?${query}`, {
+      headers: {
+        "Content-Type": "application/json",
+        "x-token": web3.authToken,
+      },
+    });
+
+    if (existingContent.status !== 404 && !existingContent.ok) {
+      const errorResponse = await existingContent.json().catch(() => ({}));
+      throw new Error(
+        errorResponse?.msg || "No se pudo consultar el chip en Mongo.",
+      );
+    }
+
+    if (existingContent.ok) {
+      const existingResponse = await existingContent.json();
+      if (existingResponse?.pet) {
+        const existingHash = String(
+          existingResponse.pet.hash ?? "",
+        ).toLowerCase();
+        const blockchainHash = String(pets?.hash ?? "").toLowerCase();
+
+        if (existingHash !== blockchainHash) {
+          throw new Error(
+            "El chip ya existe en Mongo, pero el hash no coincide con el registro consultado.",
+          );
+        }
+
+        setIsSearched(true);
+        setIsRegistered(false);
+        await Swal.fire({
+          icon: "success",
+          title: "Registro verificado",
+          text: "El chip ya está en Mongo y el hash coincide con el registro de Blockchain/IPFS.",
+        });
+        return;
+      }
+    }
+
     const content = await fetch(`${API.war}pets`, {
       body: JSON.stringify({
         addressEr: pets?.addressEr,

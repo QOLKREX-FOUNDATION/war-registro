@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import {
   getInfoStatus,
   getSearch as getSearchContract,
@@ -17,6 +17,7 @@ export const useGlobal = () => {
   const [searchActive, setSearchActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const searchRequestId = useRef(0);
 
   const reset = () => {
     setPets({});
@@ -47,24 +48,36 @@ export const useGlobal = () => {
   };
 
   const getSearch = (web3, value = "") => {
+    const requestId = ++searchRequestId.current;
+    const chip = String(value !== "" ? value : search).trim();
     handlePreloader(true);
     setLoading(true);
     setSearchError("");
     reset();
-    getInfoStatus(web3, value != "" ? value : search)
-      .then((resolve4) => setStatus(resolve4))
+    getInfoStatus(web3, chip)
+      .then((resolve4) => {
+        if (requestId === searchRequestId.current) setStatus(resolve4);
+      })
       .catch((e) => console.log(e));
 
-    getSearchContract(web3, value != "" ? value : search)
+    getSearchContract(web3, chip)
       .then((url) => {
+        if (requestId !== searchRequestId.current) return null;
         if (!url) {
           throw new Error("No se encontró una URL IPFS para este chip");
         }
         return get(resolveIpfsUrl(url));
       })
       .then((resolve2) => {
+        if (requestId !== searchRequestId.current) return null;
         if (!resolve2 || typeof resolve2 !== "object") {
           throw new Error("El contenido IPFS no tiene un formato válido");
+        }
+        const returnedChip = String(resolve2.chip ?? "").trim();
+        if (returnedChip && returnedChip !== chip) {
+          throw new Error(
+            `El registro encontrado corresponde al chip ${returnedChip}, no al chip consultado ${chip}.`,
+          );
         }
         resolve2.image = resolve2.image?.replace("ipfs://", "");
         resolve2.pedigree = resolve2.pedigree?.replace("ipfs://", "");
@@ -75,6 +88,7 @@ export const useGlobal = () => {
         );
       })
       .then((resolve3) => {
+        if (requestId !== searchRequestId.current || !resolve3) return;
         setEntityRegister(
           resolve3?.data != "" && resolve3?.data != undefined
             ? JSON.parse(Buffer.from(resolve3.data, "base64").toString())
@@ -85,6 +99,7 @@ export const useGlobal = () => {
         setSearchActive(true);
       })
       .catch((e) => {
+        if (requestId !== searchRequestId.current) return;
         console.error("Error al buscar el registro en blockchain/IPFS:", e);
         setSearchError(e.message || "No se pudieron cargar los datos IPFS");
         setSearchActive(true);

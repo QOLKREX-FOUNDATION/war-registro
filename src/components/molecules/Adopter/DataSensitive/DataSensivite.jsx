@@ -30,7 +30,7 @@ export const DataSensitive = ({
 
   const { codes, getCodes } = useCodePhone();
   useEffect(() => {
-    getCodes();
+    getCodes(1000);
   }, []);
 
   useEffect(() => {
@@ -43,6 +43,18 @@ export const DataSensitive = ({
       );
     }
   }, [codes]);
+
+  const selectedPhoneCode =
+    (typeof watchAdopter("phoneCode") === "object"
+      ? watchAdopter("phoneCode")
+      : codes.find(
+          ({ id, _id }) =>
+            String(id ?? _id).toLowerCase() ===
+            String(watchAdopter("phoneCode")).toLowerCase(),
+        )) ||
+    codes.find(
+      ({ countryCode }) => countryCode === watchAdopter("country"),
+    );
 
   useEffect(() => {
     handleEmail(watchAdopter("email"), web3.authToken, watchAdopter("_id"));
@@ -93,20 +105,16 @@ export const DataSensitive = ({
             property="phoneCode"
             options={codes.map((values) => ({
               label: `${values?.name} (${values?.phoneCode})`,
-              value: values?.id,
+              value: values?.id ?? values?._id,
             }))}
-            value={{
-              label: `${
-                codes.find(
-                  ({ countryCode }) => countryCode === watchAdopter("country"),
-                )?.name
-              } (${
-                codes.find(
-                  ({ countryCode }) => countryCode === watchAdopter("country"),
-                )?.phoneCode
-              })`,
-              value: watchAdopter("phoneCode"),
-            }}
+            value={
+              selectedPhoneCode
+                ? {
+                    label: `${selectedPhoneCode.name} (${selectedPhoneCode.phoneCode})`,
+                    value: selectedPhoneCode.id ?? selectedPhoneCode._id,
+                  }
+                : null
+            }
             onChange={(target) => {
               setAdopter("phoneCode", target.value);
             }}

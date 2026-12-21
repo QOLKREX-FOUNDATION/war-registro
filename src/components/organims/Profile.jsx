@@ -11,12 +11,15 @@ import { ProfileInput } from "../atoms/Form/ProfileInput";
 import { useUbigeo } from "../../hooks/useUbigeo";
 import { formatDate } from "../../utils/date";
 import Swal from "sweetalert2";
+import { useCodePhone } from "../../hooks/useCodePhone";
+import { formatPhoneNumber } from "../../utils/formatPhoneNumber";
 
 export const Profile = () => {
   const { currentColor } = useStateContext();
   const { web3 } = useContext(Web3Context);
   const { profile, handleAdopter, handleAdmin, setProfile, handleUpdate } =
     useProfile();
+  const { codes, getCodes } = useCodePhone();
   const {
     departments,
     provinces,
@@ -41,6 +44,9 @@ export const Profile = () => {
   const [isEntityRegistering, setIsEntityRegistering] = useState(false);
   const [idEntityRegistering, setIdEntityRegistering] = useState(null);
   const [logo, setLogo] = useState(null);
+  useEffect(() => {
+    getCodes(1000);
+  }, []);
   useEffect(() => {
     const entityInfo = JSON.parse(
       sessionStorage.getItem("user_" + String(web3.account).toUpperCase())
@@ -437,7 +443,9 @@ export const Profile = () => {
           </div>
 
           <div className="col-span-2">
-            <ProfileInput value={profile?.phone} />
+            <ProfileInput
+              value={formatPhoneNumber(profile?.phone, profile?.phoneCode, codes)}
+            />
           </div>
         </div>
       )}

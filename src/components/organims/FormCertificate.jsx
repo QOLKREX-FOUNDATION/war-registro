@@ -99,6 +99,7 @@ export const FormCertificate = ({ formId, petValues, adopter }) => {
                   birthDate: date,
                   gender: adopter.gender === "WOMAN" ? "H" : "M",
                   cellphone: adopter.phone,
+                  phoneCode: adopter.phoneCode || form?.adopter?.phoneCode || form?.phoneCode,
                   email: adopter.email,
                   department: adopter.department,
                   province: adopter.province,

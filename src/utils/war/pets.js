@@ -1,22 +1,40 @@
 import { API } from "../../config";
 
 export const handlePost = async (data, token, method) => {
-  // console.log(data, method)
-  try {
-    const content = await fetch(`${API.war}pets`, {
-      // const content = await fetch(`http://localhost:5000/api/pets`, {
-      body: JSON.stringify(data),
-      headers: {
-        "Content-Type": "application/json",
-        "x-token": token,
-      },
-      method,
-    });
-    const response = await content.json();
-    return response;
-  } catch (error) {
-    console.log(error);
+  const content = await fetch(`${API.war}pets`, {
+    body: JSON.stringify(data),
+    headers: {
+      "Content-Type": "application/json",
+      "x-token": token,
+    },
+    method,
+  });
+  const response = await content.json();
+
+  if (!content.ok || !response?.ok) {
+    throw new Error(
+      response?.msg || "No se pudo guardar la mascota en MongoDB",
+    );
   }
+
+  return response;
+};
+
+export const verifyPetRegistration = async (token, chip, hash) => {
+  const query = new URLSearchParams({ chip });
+  const content = await fetch(`${API.war}pets?${query}`, {
+    headers: {
+      "Content-Type": "application/json",
+      "x-token": token,
+    },
+  });
+  const response = await content.json();
+
+  return (
+    content.ok &&
+    response?.ok &&
+    String(response.pet?.hash).toLowerCase() === String(hash).toLowerCase()
+  );
 };
 
 export const handlePostStatus = async (data, token) => {
@@ -79,25 +97,24 @@ export const upload = async (object, token) => {
   // console.log("=====upload======")
   // console.log("object", object)
   // console.log("token", token)
-  try {
-    const data = new FormData();
-    data.append("name", object.name);
-    data.append("file", object.file);
-    data.append("chip", object.chip);
-    // const content = await fetch(`${ API.war }pets/upload`, {
-    const content = await fetch(`${API.war}files`, {
-      body: data,
-      headers: {
-        "x-token": token,
-      },
-      method: "PUT",
-    });
-    const response = await content.json();
-    console.log("response", response);
-    return response;
-  } catch (error) {
-    console.log(error);
+  const data = new FormData();
+  data.append("name", object.name);
+  data.append("file", object.file);
+  data.append("chip", object.chip);
+  const content = await fetch(`${API.war}files`, {
+    body: data,
+    headers: {
+      "x-token": token,
+    },
+    method: "PUT",
+  });
+  const response = await content.json();
+
+  if (!content.ok || !response?.ok) {
+    throw new Error(response?.msg || "No se pudo subir la imagen a Cloudinary");
   }
+
+  return response;
 };
 
 export const deleteImage = async (chip, name, token) => {

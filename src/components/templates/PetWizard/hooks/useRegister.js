@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { PreloaderContext } from "../../../../contexts/Preloader/PreloaderContext";
 import { orderJson } from "../utils/orderJson";
 import { setData } from "../../../../utils/war/crud";
@@ -6,7 +6,7 @@ import { getAmountsIn } from "../../../../utils/getAmountRouter";
 import { amountFiruUSDC } from "../../../../utils/bigNumber";
 import { toastMessage } from "../../../../utils/toastMessage";
 import { toFileWeb3Storage } from "../../../../utils/war/toFileWe3Storage";
-import { handlePost } from "../../../../utils/war/pets";
+import { handlePost, verifyPetRegistration } from "../../../../utils/war/pets";
 import { TOKENS } from "../../../../config";
 import {
   imageFileToWeb3StorageUtils,
@@ -25,6 +25,7 @@ export const useRegister = ({
   const { handlePreloader } = useContext(PreloaderContext);
   const [image, setImage] = useState("");
   const [pedigree, setPedigree] = useState("");
+  const pendingRegistration = useRef(null);
 
   const { idCorrelative } = useContext(CorrelativeContext);
   console.log({ idCorrelative });
@@ -51,109 +52,99 @@ export const useRegister = ({
     reset,
   }) => {
     handlePreloader(true);
-    const info = orderJson({
-      getPet,
-      account,
-      update,
-      image,
-      pedigree,
-      petInit,
-    });
+    try {
+      let pending = pendingRegistration.current;
 
-    console.log({ info });
+      if (!pending) {
+        if (watchPet("image")?.name && !image) {
+          throw new Error("La imagen todavía no termina de cargarse en IPFS");
+        }
+        if (watchPet("pedigree")?.[0]?.name && !pedigree) {
+          throw new Error("El pedigree todavía no termina de cargarse en IPFS");
+        }
 
-    if (!info || !!!info?.image) {
+        const info = orderJson({
+          getPet,
+          account,
+          update,
+          image,
+          pedigree,
+          petInit,
+        });
+
+        if (!info || !info.image) {
+          throw new Error("Error en la sesión actual");
+        }
+
+        const blob = new Blob([JSON.stringify(info)], {
+          type: "application/json",
+        });
+        const cid = await toFileWeb3Storage(blob, `${info.chip}.json`);
+        if (!cid) throw new Error("Error al guardar data en el IPFS");
+        info.url = cid;
+
+        const imageUploaded = !update;
+        if (imageUploaded) {
+          await imageFileUpload({ watchPet, token });
+        }
+
+        const responseAmount = await estimateAmountOut(web3, "USDC", price);
+        const response = await setData(
+          web3,
+          account,
+          update ? 2 : 1,
+          info.type,
+          info.url,
+          info.chip,
+          web3.utils.toChecksumAddress(info.adopter),
+          amountFiruUSDC(coin, price, responseAmount),
+          amountFiruUSDC(coin, price, responseAmount, 2),
+          coin == "FIRU" ? TOKENS.FIRU.address : TOKENS.USDC.address,
+        );
+
+        if (!response?.transactionHash) {
+          throw new Error("Error al guardar en Blockchain");
+        }
+
+        info.hash = response.transactionHash;
+        pending = {
+          info,
+          imageUploaded,
+        };
+        pendingRegistration.current = pending;
+      }
+
+      if (!pending.imageUploaded) {
+        await imageFileUpload({ watchPet, token });
+        pending.imageUploaded = true;
+      }
+
+      try {
+        await handlePost(pending.info, token, update ? "PUT" : "POST");
+      } catch (error) {
+        const alreadySaved = await verifyPetRegistration(
+          token,
+          pending.info.chip,
+          pending.info.hash,
+        ).catch(() => false);
+        if (!alreadySaved) throw error;
+      }
+
+      pendingRegistration.current = null;
+      toastMessage({ text: "Registro realizado exitosamente" });
+      reset();
+      !update && setStatusCorrelative("registered-pet");
+    } catch (error) {
+      console.error(error);
       toastMessage({
         type: "error",
-        text: "Error en la sesión actual",
+        text: pendingRegistration.current
+          ? "Blockchain confirmó el registro, pero falta completar la sincronización. Pulsa Registrar para reintentar sin enviar otra transacción."
+          : error.message || "No se pudo completar el registro",
       });
+    } finally {
       handlePreloader(false);
-      return false;
     }
-
-    const blob = new Blob([JSON.stringify(info)], { type: "application/json" });
-    toFileWeb3Storage(blob, `${info.chip}.json`)
-      .then((cid) => {
-        if (cid) {
-          info.url = cid;
-          console.log("web3", web3); //0.5
-          console.log("price", price); //0.5
-          estimateAmountOut(web3, "USDC", price) //625,02927047
-            .then((responseAmount) => {
-              console.log("responseAmount", responseAmount);
-              setData(
-                web3,
-                account,
-                update ? 2 : 1,
-                info.type,
-                info.url,
-                info.chip,
-                web3.utils.toChecksumAddress(info.adopter),
-                amountFiruUSDC(coin, price, responseAmount),
-                amountFiruUSDC(coin, price, responseAmount, 2),
-                coin == "FIRU" ? TOKENS.FIRU.address : TOKENS.USDC.address
-              ).then((response) => {
-                if (
-                  response?.transactionHash != "" &&
-                  response?.transactionHash != undefined
-                ) {
-                  info.hash = response.transactionHash;
-                  // if (request[0] != undefined && request[1] != undefined) {
-                  // 	handlePostAdopter(objAdopter, token, "POST");
-                  // 	post(
-                  // 		`${API.firulaix}request-register/${request[2]}`,
-                  // 		new FormData(),
-                  // 		"PUT"
-                  // 	)
-                  // 		.then(() => {
-                  // 			handleSelection("list");
-                  // 		})
-                  // 		.catch((e) => {
-                  // 			message("danger", "app.error");
-                  // 			handlePreloader(false);
-                  // 		});
-                  // }
-                  toastMessage({ text: "Registro Realizado Exitosamente" });
-                  handlePost(info, token, update ? "PUT" : "POST")
-                    .then(() => {
-                      imageFileUpload({
-                        watchPet,
-                        token,
-                      });
-                      reset();
-                      !update && setStatusCorrelative("registered-pet");
-                    })
-                    .catch((e) => console.log(e));
-                  handlePreloader(false);
-                } else {
-                  toastMessage({
-                    type: "error",
-                    text: "Error al guardar en Blockchain",
-                  });
-                  handlePreloader(false);
-                }
-              });
-            })
-            .catch((e) => {
-              console.log(e);
-              toastMessage({
-                type: "error",
-                text: "Error al consultar precio",
-              });
-              handlePreloader(false);
-            });
-        } else {
-          toastMessage({
-            type: "error",
-            text: "Error al guardar data en el IPFS",
-          });
-          handlePreloader(false);
-        }
-      })
-      .catch((e) => {
-        toastMessage({ type: "error", text: "Error, Aplicación" });
-        handlePreloader(false);
-      });
   };
 
   return {

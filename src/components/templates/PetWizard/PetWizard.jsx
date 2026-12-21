@@ -17,6 +17,8 @@ import { useSearchForm } from "../../../hooks/useSearchForm";
 import { CorrelativeContext } from "../../../contexts/CorrelativeContext";
 import { useCorrelative } from "../../../hooks/useCorrelative";
 import { useContext } from "react";
+import { useCodePhone } from "../../../hooks/useCodePhone";
+import { formatPhoneNumber } from "../../../utils/formatPhoneNumber";
 
 export const PetWizard = ({
   request,
@@ -51,6 +53,11 @@ export const PetWizard = ({
   });
 
   const { web3 } = useWeb3Context();
+  const { codes, getCodes } = useCodePhone();
+
+  useEffect(() => {
+    getCodes(1000);
+  }, []);
 
   const { coin, setCoin, price, setPrice, priceCoin, setPriceCoin } =
     usePrice();
@@ -381,7 +388,12 @@ export const PetWizard = ({
                           {data.adopter.documentNumber}
                         </h2>
                         <h2 className="dark:text-white">
-                          <b>Celular:</b> {data.adopter.phone}
+                          <b>Celular:</b>{" "}
+                          {formatPhoneNumber(
+                            data.adopter.phone,
+                            data.adopter.phoneCode,
+                            codes,
+                          )}
                         </h2>
                         <h2 className="dark:text-white">
                           <b>Email:</b> {data.adopter.email}

@@ -16,6 +16,8 @@ import { useSearchForm } from "../../../hooks/useSearchForm";
 import { useCorrelative } from "../../../hooks/useCorrelative";
 import { CorrelativeContext } from "../../../contexts/CorrelativeContext";
 import Swal from "sweetalert2";
+import { useCodePhone } from "../../../hooks/useCodePhone";
+import { formatPhoneNumber } from "../../../utils/formatPhoneNumber";
 
 export const AdopterRegister = ({
 	handleClose,
@@ -29,6 +31,11 @@ export const AdopterRegister = ({
 	// const [search, setSearch] = useState("");
 	const { setCorrelativeId } = useContext(CorrelativeContext);
 	const { setStatusCorrelative } = useCorrelative();
+	const { codes, getCodes } = useCodePhone();
+
+	useEffect(() => {
+		getCodes(1000);
+	}, []);
 
 	const {
 		register: adopterValues,
@@ -48,7 +55,7 @@ export const AdopterRegister = ({
 		const newPassword = generatePassword(8);
 
 		const info = {
-			...objectUppercase(data),
+			...objectUppercase(data, ["", "phoneCode"]),
 			idRegisteringEntity: sessionStorage.getItem(
 				"idEntity_" + String(web3.account).toUpperCase()
 			),
@@ -124,6 +131,7 @@ export const AdopterRegister = ({
 		setAdopter("document", data.adopter.documentType)
 		setAdopter("documentNumber", data.adopter.documentNumber)
 		setAdopter("phone", data.adopter.cellphone)
+		setAdopter("phoneCode", data.adopter.phoneCode || data.phoneCode)
 		setAdopter("email", data.adopter.email)
 		setAdopter("country", data.adopter.country)
 		setAdopter("department", data.adopter.department)
@@ -159,7 +167,7 @@ export const AdopterRegister = ({
 					<h2 className="text-start dark:text-white"><b>Género:</b> ${ data?.gender === 'MAN' ? 'HOMBRE' : 'MUJER' }</h2>
 					<h2 className="text-start dark:text-white"><b>Tipo de Persona:</b> ${ data?.person }</h2>
 					<h2 className="text-start dark:text-white"><b>Email:</b> ${ data?.email }</h2>
-					<h2 className="text-start dark:text-white"><b>Celular:</b> ${ data?.phone }</h2>
+					<h2 className="text-start dark:text-white"><b>Celular:</b> ${ formatPhoneNumber(data?.phone, data?.phoneCode, codes) }</h2>
 					<h2 className="text-start dark:text-white"><b>Address del adoptante:</b> ${ data?.address }</h2>
 				</div>
 			</div>
@@ -179,6 +187,7 @@ export const AdopterRegister = ({
 				setAdopter("document", data.document)
 				setAdopter("documentNumber", data.documentNumber)
 				setAdopter("phone", data.phone)
+				setAdopter("phoneCode", data.phoneCode)
 				setAdopter("email", data.email)
 				setAdopter("country", data.country)
 				setAdopter("department", data.department)
@@ -400,7 +409,7 @@ export const AdopterRegister = ({
 												<h2 className="dark:text-white"><b>Address:</b> {data.adopter.address}</h2>
 												<h2 className="dark:text-white"><b>Tipo de Documento:</b> {data.adopter.documentType}</h2>
 												<h2 className="dark:text-white"><b>Número de Documento:</b> {data.adopter.documentNumber}</h2>
-												<h2 className="dark:text-white"><b>Celular:</b> {data.adopter.cellphone}</h2>
+												<h2 className="dark:text-white"><b>Celular:</b> {formatPhoneNumber(data.adopter.cellphone, data.adopter.phoneCode || data.phoneCode, codes)}</h2>
 												<h2 className="dark:text-white"><b>Email:</b> {data.adopter.email}</h2>
 												<h2 className="dark:text-white"><b>País:</b> {data.adopter.country}</h2>
 												<h2 className="dark:text-white"><b>Departmento:</b> {data.adopter.department}</h2>
